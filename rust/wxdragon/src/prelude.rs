@@ -228,7 +228,7 @@ pub use crate::dialogs::single_choice_dialog::{SingleChoiceDialog, SingleChoiceD
 pub use crate::dialogs::text_entry_dialog::{
     TextEntryDialog, TextEntryDialogBuilder, TextEntryDialogStyle, get_number_from_user,
 };
-pub use crate::dialogs::{Dialog, DialogBuilder, DialogStyle}; // Base Dialog struct and builder
+pub use crate::dialogs::{Dialog, DialogBuilder, DialogLayoutAdaptation, DialogStyle}; // Base Dialog struct and builder
 
 // --- Fonts ---
 pub use crate::font::{Font, FontBuilder, FontFamily, FontStyle, FontWeight}; // Added FontBuilder
