@@ -3,10 +3,10 @@
 pub use crate::accessible::Accessible;
 pub use crate::accessible_table::{AccessibleElement, AccessibleRow};
 pub use crate::app::{
-    App, call_after, call_after_local, get_app, get_app_instance, main, open_modal_count, set_modal_handler, active_event_loop, set_assert_handler, fail_debug_check, AssertFailure, set_appearance, set_top_window,
+    App, call_after, call_after_local, get_app, get_app_instance, main, is_main_thread, open_modal_count, set_modal_handler, active_event_loop, set_assert_handler, fail_debug_check, AssertFailure, set_appearance, set_top_window,
     wake_up_idle,
 };
-pub use crate::main_thread::{MainThread, is_main_thread};
+pub use crate::main_thread::MainThread;
 pub use crate::appearance::{
     AppAppearance, Appearance, AppearanceResult, SystemAppearance, get_app as get_app_for_appearance, get_system_appearance,
     is_system_dark_mode,

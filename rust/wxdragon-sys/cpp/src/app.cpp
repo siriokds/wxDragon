@@ -4,13 +4,13 @@
 #include "../include/wxdragon.h"
 #include "wxd_dispatch.h"
 #include <wx/app.h>
-#include <wx/thread.h>
 #include <wx/modalhook.h>
 #include <wx/evtloop.h>
 #include <wx/image.h>
 #include <cstdlib>
 #include <wx/private/safecall.h>
 #include <wx/scopeguard.h>
+#include <wx/thread.h>
 #include <vector>
 #include <string>
 #include <utility>

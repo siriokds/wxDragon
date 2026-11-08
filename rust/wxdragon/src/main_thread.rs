@@ -7,14 +7,7 @@
 //! runs there) carries it in a [`MainThread`], which travels between threads
 //! but only opens on the main one, like glib's `ThreadGuard`.
 
-use wxdragon_sys as ffi;
-
-/// Whether the calling thread is the one wxWidgets runs its windows on.
-///
-/// Before wxWidgets has started, every thread counts as the main one.
-pub fn is_main_thread() -> bool {
-    unsafe { ffi::wxd_IsMainThread() }
-}
+use crate::app::is_main_thread;
 
 /// A value that may travel to other threads but can only be used on the main
 /// thread.
