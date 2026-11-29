@@ -250,6 +250,16 @@ impl Dialog {
     pub fn builder<'a>(parent: &'a dyn WxWidget, title: &str) -> DialogBuilder<'a> {
         DialogBuilder::new(parent, title)
     }
+
+    /// Like [`Dialog::builder`], with an optional parent: without one the dialog is a top-level
+    /// window of its own (`NoParent`), not attached to whatever window happens to be on top.
+    pub fn builder_opt<'a>(parent: Option<&'a dyn WxWidget>, title: &str) -> DialogBuilder<'a> {
+        let mut builder = DialogBuilder::new_opt(parent, title);
+        if parent.is_none() {
+            builder.style |= DialogStyle::NoParent;
+        }
+        builder
+    }
 }
 
 // Manual WxWidget implementation for Dialog (using WindowHandle)
@@ -297,7 +307,7 @@ impl crate::xrc::XrcSupport for Dialog {
 // --- DialogBuilder ---
 /// Builder for creating generic Dialog instances.
 pub struct DialogBuilder<'a> {
-    parent: &'a dyn WxWidget,
+    parent: Option<&'a dyn WxWidget>,
     title: String,
     style: DialogStyle,
     x: i32,
@@ -309,6 +319,11 @@ pub struct DialogBuilder<'a> {
 impl<'a> DialogBuilder<'a> {
     /// Creates a new DialogBuilder with the given parent and title.
     pub fn new(parent: &'a dyn WxWidget, title: &str) -> Self {
+        Self::new_opt(Some(parent), title)
+    }
+
+    /// Creates a new DialogBuilder with an optional parent and the given title.
+    pub fn new_opt(parent: Option<&'a dyn WxWidget>, title: &str) -> Self {
         DialogBuilder {
             parent,
             title: title.to_string(),
@@ -320,9 +335,13 @@ impl<'a> DialogBuilder<'a> {
         }
     }
 
-    /// Sets the dialog style.
+    /// Sets the dialog style (a dialog built without a parent keeps `NoParent`).
     pub fn with_style(mut self, style: DialogStyle) -> Self {
+        let no_parent = self.parent.is_none();
         self.style = style;
+        if no_parent {
+            self.style |= DialogStyle::NoParent;
+        }
         self
     }
 
@@ -342,7 +361,7 @@ impl<'a> DialogBuilder<'a> {
 
     /// Builds the Dialog.
     pub fn build(self) -> Dialog {
-        let parent = self.parent.handle_ptr();
+        let parent = self.parent.map_or(std::ptr::null_mut(), |p| p.handle_ptr());
         let title = CString::new(self.title).unwrap_or_else(|_| CString::new("").unwrap());
         let s = self.style.bits() as ffi::wxd_Style_t;
 

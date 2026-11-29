@@ -51,6 +51,12 @@ impl MessageDialog {
         MessageDialogBuilder::new(parent, message, caption)
     }
 
+    /// Like [`MessageDialog::builder`], with an optional parent: without one the message is an
+    /// application-modal window of its own, centred on the screen.
+    pub fn builder_opt<'a>(parent: Option<&'a dyn WxWidget>, message: &str, caption: &str) -> MessageDialogBuilder<'a> {
+        MessageDialogBuilder { parent, message: message.to_string(), caption: caption.to_string(), style: MessageDialogStyle::OK }
+    }
+
     /// Shows the dialog modally.
     /// Returns an integer value which is usually one of the standard dialog return codes
     /// (e.g., ID_OK, ID_CANCEL, ID_YES, ID_NO).
@@ -117,7 +123,7 @@ impl Drop for MessageDialog {
 
 // --- MessageDialogBuilder ---
 pub struct MessageDialogBuilder<'a> {
-    parent: &'a dyn WxWidget,
+    parent: Option<&'a dyn WxWidget>,
     message: String,
     caption: String,
     style: MessageDialogStyle, // Using the enum instead of i64
@@ -126,7 +132,7 @@ pub struct MessageDialogBuilder<'a> {
 impl<'a> MessageDialogBuilder<'a> {
     pub fn new(parent: &'a dyn WxWidget, message: &str, caption: &str) -> Self {
         MessageDialogBuilder {
-            parent,
+            parent: Some(parent),
             message: message.to_string(),
             caption: caption.to_string(),
             style: MessageDialogStyle::OK, // Default style
@@ -145,8 +151,14 @@ impl<'a> MessageDialogBuilder<'a> {
     pub fn build(self) -> MessageDialog {
         let c_message = CString::new(self.message).expect("CString::new failed for message");
         let c_caption = CString::new(self.caption).expect("CString::new failed for caption");
-        let parent_ptr = self.parent.handle_ptr();
-        assert!(!parent_ptr.is_null(), "MessageDialog requires a valid parent window pointer.");
+        let parent_ptr = match self.parent {
+            Some(parent) => {
+                let ptr = parent.handle_ptr();
+                assert!(!ptr.is_null(), "MessageDialog requires a valid parent window pointer.");
+                ptr
+            }
+            None => std::ptr::null_mut(),
+        };
 
         let ptr = unsafe {
             ffi::wxd_MessageDialog_Create(
