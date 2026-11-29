@@ -145,6 +145,14 @@ impl FrameBuilder {
         self
     }
 
+    /// Like [`Self::with_parent`], with an optional parent: `None` leaves the frame without one.
+    pub fn with_parent_opt(mut self, parent: Option<&dyn WxWidget>) -> Self {
+        if let Some(parent) = parent {
+            self.parent_ptr = parent.handle_ptr();
+        }
+        self
+    }
+
     /// Sets the window identifier.
     pub fn with_id(mut self, id: Id) -> Self {
         self.id = id;
