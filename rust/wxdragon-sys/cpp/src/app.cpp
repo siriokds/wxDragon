@@ -328,6 +328,39 @@ wxd_App_GetOpenModalCount()
     return wxModalDialogHook::GetOpenCount();
 }
 
+namespace {
+// wxModalDialogHook counts the dialog after Enter() and before Exit(): the count passed on is the
+// one from then on.
+class WxdModalHook : public wxModalDialogHook {
+public:
+    wxd_ModalCallback callback = nullptr;
+
+protected:
+    int Enter(wxDialog*) override
+    {
+        if (callback)
+            callback(wxModalDialogHook::GetOpenCount() + 1);
+        return wxID_NONE;
+    }
+    void Exit(wxDialog*) override
+    {
+        if (callback)
+            callback(wxModalDialogHook::GetOpenCount());
+    }
+};
+WxdModalHook* g_ModalHook = nullptr;
+}
+
+void
+wxd_App_SetModalCallback(wxd_ModalCallback callback)
+{
+    if (!g_ModalHook) {
+        g_ModalHook = new WxdModalHook();
+        g_ModalHook->Register();
+    }
+    g_ModalHook->callback = callback;
+}
+
 const void*
 wxd_EventLoop_GetActive()
 {

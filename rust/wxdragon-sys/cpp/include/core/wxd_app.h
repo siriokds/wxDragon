@@ -24,6 +24,11 @@ wxd_IsMainThread();
 // How many modal dialogs are open (wxModalDialogHook::GetOpenCount).
 WXD_EXPORTED int
 wxd_App_GetOpenModalCount();
+// Called when any modal dialog opens or closes (wxModalDialogHook: ShowModal, message boxes, file
+// dialogs), with the number of modal dialogs open from then on; NULL removes it.
+typedef void (*wxd_ModalCallback)(int open);
+WXD_EXPORTED void
+wxd_App_SetModalCallback(wxd_ModalCallback callback);
 // The event loop running right now (wxEventLoopBase::GetActive), as an opaque identity: a modal
 // dialog's loop is really running once this differs from the one active before ShowModal.
 WXD_EXPORTED const void*

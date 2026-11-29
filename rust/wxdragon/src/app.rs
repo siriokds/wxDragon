@@ -393,6 +393,27 @@ pub fn active_event_loop() -> usize {
     unsafe { ffi::wxd_EventLoop_GetActive() as usize }
 }
 
+thread_local! {
+    static MODAL_HANDLER: std::cell::RefCell<Option<std::rc::Rc<dyn Fn(usize)>>> = const { std::cell::RefCell::new(None) };
+}
+
+unsafe extern "C" fn modal_trampoline(open: c_int) {
+    let handler = MODAL_HANDLER.with(|h| h.borrow().clone());
+    if let Some(handler) = handler {
+        // A panic must not cross into C++.
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handler(usize::try_from(open).unwrap_or(0))));
+    }
+}
+
+/// `handler` runs whenever a modal dialog opens or closes (any: `show_modal`, message boxes, file
+/// dialogs; `wxModalDialogHook`), with the number of modal dialogs open from then on (inside the
+/// call [`open_modal_count`] may still give the number before). Main thread only; a later call
+/// replaces the handler.
+pub fn set_modal_handler(handler: impl Fn(usize) + 'static) {
+    MODAL_HANDLER.with(|h| *h.borrow_mut() = Some(std::rc::Rc::new(handler)));
+    unsafe { ffi::wxd_App_SetModalCallback(Some(modal_trampoline)) };
+}
+
 /// A failed wxWidgets debug check (`wxASSERT`, `wxCHECK`).
 #[derive(Debug, Clone)]
 pub struct AssertFailure {
