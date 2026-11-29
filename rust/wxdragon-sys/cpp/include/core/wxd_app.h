@@ -24,6 +24,18 @@ wxd_IsMainThread();
 // How many modal dialogs are open (wxModalDialogHook::GetOpenCount).
 WXD_EXPORTED int
 wxd_App_GetOpenModalCount();
+// The event loop running right now (wxEventLoopBase::GetActive), as an opaque identity: a modal
+// dialog's loop is really running once this differs from the one active before ShowModal.
+WXD_EXPORTED const void*
+wxd_EventLoop_GetActive();
+// Failed wxWidgets debug checks (wxASSERT, wxCHECK) go to this callback instead of the assert
+// dialog; NULL restores the default handling. The strings are UTF-8 and live only for the call.
+typedef void (*wxd_AssertCallback)(const char* file, int line, const char* func, const char* cond, const char* msg);
+WXD_EXPORTED void
+wxd_App_SetAssertCallback(wxd_AssertCallback callback);
+// A failed debug check on purpose (wxFAIL_MSG), to test the assert handling.
+WXD_EXPORTED void
+wxd_App_FailDebugCheck(const char* msg);
 WXD_EXPORTED bool
 wxd_App_GetExitOnFrameDelete(wxd_App_t* app);
 WXD_EXPORTED void

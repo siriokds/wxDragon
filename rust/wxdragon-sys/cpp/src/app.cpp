@@ -6,6 +6,7 @@
 #include <wx/app.h>
 #include <wx/thread.h>
 #include <wx/modalhook.h>
+#include <wx/evtloop.h>
 #include <wx/image.h>
 #include <cstdlib>
 #include <wx/private/safecall.h>
@@ -48,6 +49,10 @@ public:
 
     // Override OnExit to clean up IPC/DDE objects before module cleanup
     virtual int OnExit() override;
+
+    // A failed debug check goes to the program's callback, if it set one (wxd_App_SetAssertCallback)
+    virtual void
+    OnAssertFailure(const wxChar* file, int line, const wxChar* func, const wxChar* cond, const wxChar* msg) override;
 
 #ifdef __WXOSX__
     // macOS-specific overrides
@@ -320,6 +325,40 @@ int
 wxd_App_GetOpenModalCount()
 {
     return wxModalDialogHook::GetOpenCount();
+}
+
+const void*
+wxd_EventLoop_GetActive()
+{
+    return wxEventLoopBase::GetActive();
+}
+
+static wxd_AssertCallback g_AssertCallback = nullptr;
+
+void
+wxd_App_SetAssertCallback(wxd_AssertCallback callback)
+{
+    g_AssertCallback = callback;
+}
+
+void
+wxd_App_FailDebugCheck(const char* msg)
+{
+    wxFAIL_MSG(wxString::FromUTF8(msg ? msg : ""));
+}
+
+void
+WxdApp::OnAssertFailure(const wxChar* file, int line, const wxChar* func, const wxChar* cond, const wxChar* msg)
+{
+    if (!g_AssertCallback) {
+        wxApp::OnAssertFailure(file, line, func, cond, msg);
+        return;
+    }
+    const wxScopedCharBuffer f = wxString(file ? file : wxT("")).utf8_str();
+    const wxScopedCharBuffer fn = wxString(func ? func : wxT("")).utf8_str();
+    const wxScopedCharBuffer c = wxString(cond ? cond : wxT("")).utf8_str();
+    const wxScopedCharBuffer m = wxString(msg ? msg : wxT("")).utf8_str();
+    g_AssertCallback(f.data(), line, fn.data(), c.data(), m.data());
 }
 
 bool

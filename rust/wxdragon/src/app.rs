@@ -374,6 +374,50 @@ pub fn open_modal_count() -> usize {
     usize::try_from(unsafe { ffi::wxd_App_GetOpenModalCount() }).unwrap_or(0)
 }
 
+/// The event loop running right now, as an opaque identity (0: none).
+///
+/// A modal dialog is counted by [`open_modal_count`] as soon as `ShowModal` starts, before its
+/// event loop runs; ending it in between fails ("Use ScheduleExit() on not running loop"). Its loop
+/// is really running once this differs from the value read just before `show_modal`.
+pub fn active_event_loop() -> usize {
+    unsafe { ffi::wxd_EventLoop_GetActive() as usize }
+}
+
+/// A failed wxWidgets debug check (`wxASSERT`, `wxCHECK`).
+#[derive(Debug, Clone)]
+pub struct AssertFailure {
+    pub file: String,
+    pub line: i32,
+    pub func: String,
+    pub cond: String,
+    pub msg: String,
+}
+
+static ASSERT_HANDLER: std::sync::OnceLock<Box<dyn Fn(&AssertFailure) + Send + Sync>> = std::sync::OnceLock::new();
+
+unsafe extern "C" fn assert_trampoline(file: *const c_char, line: c_int, func: *const c_char, cond: *const c_char, msg: *const c_char) {
+    let text = |p: *const c_char| if p.is_null() { String::new() } else { unsafe { std::ffi::CStr::from_ptr(p) }.to_string_lossy().into_owned() };
+    let failure = AssertFailure { file: text(file), line, func: text(func), cond: text(cond), msg: text(msg) };
+    if let Some(handler) = ASSERT_HANDLER.get() {
+        // A panic must not cross into C++.
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handler(&failure)));
+    }
+}
+
+/// A failed wxWidgets debug check on purpose, to test the handling set with [`set_assert_handler`].
+pub fn fail_debug_check(msg: &str) {
+    let msg = CString::new(msg).unwrap_or_default();
+    unsafe { ffi::wxd_App_FailDebugCheck(msg.as_ptr()) };
+}
+
+/// Failed wxWidgets debug checks go to `handler` instead of the assert dialog (which waits for a
+/// click and blocks unattended runs). Once per process; later calls are ignored.
+pub fn set_assert_handler(handler: impl Fn(&AssertFailure) + Send + Sync + 'static) {
+    if ASSERT_HANDLER.set(Box::new(handler)).is_ok() {
+        unsafe { ffi::wxd_App_SetAssertCallback(Some(assert_trampoline)) };
+    }
+}
+
 /// Gets the current wxWidgets app instance.
 pub fn get_app_instance() -> Option<App> {
     App::new()
