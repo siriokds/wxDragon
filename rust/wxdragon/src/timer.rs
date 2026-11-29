@@ -124,6 +124,74 @@ impl<T: WxEvtHandler> Drop for Timer<T> {
     }
 }
 
+/// A timer that belongs to no window: each tick calls its callback directly (`wxTimer::Notify`).
+///
+/// [`Timer`] delivers its ticks to an owner window and stops for good when that window is
+/// destroyed. An `AppTimer` lives as long as whoever holds it, so it fits a clock of the whole
+/// application, which must keep running while windows come and go. Dropping it stops it.
+///
+/// ```rust,no_run
+/// use wxdragon::timer::AppTimer;
+///
+/// let clock = AppTimer::new(|| println!("tick"));
+/// clock.start(100, false);
+/// ```
+pub struct AppTimer {
+    ptr: *mut ffi::wxd_Timer_t,
+}
+
+type AppTimerCallback = Box<dyn FnMut()>;
+
+unsafe extern "C" fn app_timer_tick(user_data: *mut std::ffi::c_void) {
+    if user_data.is_null() {
+        return;
+    }
+    let callback = unsafe { &mut *(user_data as *mut AppTimerCallback) };
+    // A panic must not unwind into C++.
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(callback));
+}
+
+unsafe extern "C" fn app_timer_drop(user_data: *mut std::ffi::c_void) {
+    if !user_data.is_null() {
+        drop(unsafe { Box::from_raw(user_data as *mut AppTimerCallback) });
+    }
+}
+
+impl AppTimer {
+    /// A stopped timer that will call `callback` on every tick, on the main thread.
+    pub fn new(callback: impl FnMut() + 'static) -> Self {
+        let user_data = Box::into_raw(Box::new(Box::new(callback) as AppTimerCallback)) as *mut std::ffi::c_void;
+        let ptr = unsafe { ffi::wxd_AppTimer_Create(Some(app_timer_tick), user_data, Some(app_timer_drop)) };
+        if ptr.is_null() {
+            unsafe { app_timer_drop(user_data) };
+        }
+        Self { ptr }
+    }
+
+    /// Start (or restart) the timer: every `milliseconds`, or once with `one_shot`.
+    pub fn start(&self, milliseconds: i32, one_shot: bool) -> bool {
+        !self.ptr.is_null() && unsafe { ffi::wxd_Timer_Start(self.ptr, milliseconds, one_shot) }
+    }
+
+    pub fn stop(&self) {
+        if !self.ptr.is_null() {
+            unsafe { ffi::wxd_Timer_Stop(self.ptr) };
+        }
+    }
+
+    pub fn is_running(&self) -> bool {
+        !self.ptr.is_null() && unsafe { ffi::wxd_Timer_IsRunning(self.ptr) }
+    }
+}
+
+impl Drop for AppTimer {
+    fn drop(&mut self) {
+        if !self.ptr.is_null() {
+            unsafe { ffi::wxd_Timer_Destroy(self.ptr) };
+        }
+    }
+}
+
 // This is a special wrapper to implement WxEvtHandler for the timer owner
 // It allows us to call bind_internal on the owner from the Timer methods
 struct TimerOwnerWrapper(*mut ffi::wxd_EvtHandler_t);

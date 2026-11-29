@@ -253,7 +253,7 @@ pub use crate::event_filter::{EventFilter, FilterResult};
 pub use crate::fswatcher::FileSystemWatcher;
 pub use crate::ipc::{IPCClient, IPCConnection, IPCConnectionBuilder, IPCFormat, IPCServer};
 pub use crate::single_instance_checker::SingleInstanceChecker;
-pub use crate::timer::Timer;
+pub use crate::timer::{AppTimer, Timer};
 pub use crate::translations::{
     LanguageInfo, Locale, Translations, TranslationsLoader, add_catalog_lookup_path_prefix, translate, translate_plural,
 };

@@ -23,6 +23,14 @@ typedef enum {
 WXD_EXPORTED wxd_Timer_t*
 wxd_Timer_Create(wxd_EvtHandler_t* owner);
 
+// A timer with no owner window: each tick calls `callback(user_data)` directly (wxTimer::Notify),
+// so it lives as long as whoever holds it, not as long as a window. `drop` frees `user_data` when
+// the timer is destroyed with wxd_Timer_Destroy. Start, Stop and Destroy are the same as above.
+typedef void (*wxd_AppTimerCallback)(void* user_data);
+typedef void (*wxd_AppTimerDrop)(void* user_data);
+WXD_EXPORTED wxd_Timer_t*
+wxd_AppTimer_Create(wxd_AppTimerCallback callback, void* user_data, wxd_AppTimerDrop drop);
+
 // Destroy/delete a wxTimer
 WXD_EXPORTED void
 wxd_Timer_Destroy(wxd_Timer_t* self);

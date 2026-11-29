@@ -55,9 +55,47 @@ private:
     bool m_ownerGone = false;
 };
 
+// A wxTimer with no owner: Notify() calls the program's callback directly. Nothing is delivered to
+// a window, so nothing can be delivered to a window that is gone; it lives as long as its holder.
+class wxdAppTimer : public wxTimer
+{
+public:
+    wxdAppTimer(wxd_AppTimerCallback callback, void* userData, wxd_AppTimerDrop drop)
+        : m_callback(callback)
+        , m_userData(userData)
+        , m_drop(drop)
+    {
+    }
+
+    ~wxdAppTimer() override
+    {
+        Stop();
+        if (m_drop)
+            m_drop(m_userData);
+    }
+
+    void Notify() override
+    {
+        if (m_callback)
+            m_callback(m_userData);
+    }
+
+private:
+    wxd_AppTimerCallback m_callback;
+    void* m_userData;
+    wxd_AppTimerDrop m_drop;
+};
+
 } // namespace
 
 extern "C" {
+
+WXD_EXPORTED wxd_Timer_t*
+wxd_AppTimer_Create(wxd_AppTimerCallback callback, void* user_data, wxd_AppTimerDrop drop)
+{
+    wxTimer* timer = new wxdAppTimer(callback, user_data, drop);
+    return reinterpret_cast<wxd_Timer_t*>(timer);
+}
 
 // Create a new wxTimer associated with an event handler. If the owner is a
 // window, the timer stops when the window is destroyed (see wxdTimer).
