@@ -12,6 +12,7 @@
 #include <wx/private/safecall.h>
 #include <wx/scopeguard.h>
 #include <vector>
+#include <string>
 #include <utility>
 
 // --- Globals ---
@@ -354,11 +355,12 @@ WxdApp::OnAssertFailure(const wxChar* file, int line, const wxChar* func, const 
         wxApp::OnAssertFailure(file, line, func, cond, msg);
         return;
     }
-    const wxScopedCharBuffer f = wxString(file ? file : wxT("")).utf8_str();
-    const wxScopedCharBuffer fn = wxString(func ? func : wxT("")).utf8_str();
-    const wxScopedCharBuffer c = wxString(cond ? cond : wxT("")).utf8_str();
-    const wxScopedCharBuffer m = wxString(msg ? msg : wxT("")).utf8_str();
-    g_AssertCallback(f.data(), line, fn.data(), c.data(), m.data());
+    // Owned UTF-8 copies: a buffer taken from a temporary wxString can point into freed memory.
+    const std::string f = wxString(file ? file : wxT("")).utf8_string();
+    const std::string fn = wxString(func ? func : wxT("")).utf8_string();
+    const std::string c = wxString(cond ? cond : wxT("")).utf8_string();
+    const std::string m = wxString(msg ? msg : wxT("")).utf8_string();
+    g_AssertCallback(f.c_str(), line, fn.c_str(), c.c_str(), m.c_str());
 }
 
 bool
