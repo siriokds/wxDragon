@@ -207,6 +207,16 @@ impl App {
         unsafe { ffi::wxd_App_IsMainLoopRunning(self.handle) }
     }
 
+    /// Binds a handler to the menu commands that reach the application: on macOS those of the
+    /// common menu bar (`MenuBar::osx_set_common`) when no window owns it (e.g. a bar detached with
+    /// `Frame::detach_menu_bar`), which wx sends to the app instead of a window.
+    pub fn on_menu<F>(&self, handler: F)
+    where
+        F: FnMut(crate::event::Event) + 'static,
+    {
+        <Self as crate::event::WxEvtHandler>::bind_internal(self, crate::event::EventType::MENU, handler);
+    }
+
     /// Exits the main event loop at the next safe point.
     pub fn exit_main_loop(&self) {
         if !self.handle.is_null() {
