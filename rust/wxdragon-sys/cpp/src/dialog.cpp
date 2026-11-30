@@ -3,6 +3,10 @@
 #include "wxdragon.h"
 #include "wx/dialog.h"
 
+#ifdef __WXOSX__
+bool wxd_osx_ShowPanelAsSheet(wxDialog* dialog, int* result);
+#endif
+
 extern "C" {
 
 wxd_Dialog_t*
@@ -49,6 +53,12 @@ wxd_Dialog_ShowModal(wxd_Dialog* self)
 {
     if (!self)
         return wxID_NONE; // Or some other error indicator, wxDialog::ShowModal returns int
+#ifdef __WXOSX__
+    // Folder and file choosers: a sheet, as macOS shows them (dialog_sheet_osx.mm).
+    int sheetResult = wxID_NONE;
+    if (wxd_osx_ShowPanelAsSheet((wxDialog*)self, &sheetResult))
+        return sheetResult;
+#endif
     return ((wxDialog*)self)->ShowModal();
 }
 

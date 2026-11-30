@@ -261,6 +261,10 @@ if(PLATFORM_NAME STREQUAL "macos")
     list(APPEND WXDRAGON_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/mac_toolbar_osx.mm)
     set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/src/mac_toolbar_osx.mm
         PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    # Folder and file choosers shown as sheets: dialog.cpp (wxd_Dialog_ShowModal).
+    list(APPEND WXDRAGON_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/dialog_sheet_osx.mm)
+    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/src/dialog_sheet_osx.mm
+        PROPERTIES COMPILE_FLAGS "-fobjc-arc")
 endif()
 
 # Add Linux compatibility layer for older systems
