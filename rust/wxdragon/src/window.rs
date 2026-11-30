@@ -1638,6 +1638,18 @@ pub trait WxWidget: std::any::Any {
 
     // --- Text Measurement ---
 
+    /// The size this control needs to show text `xlen` wide (and `ylen` high; -1 leaves a side
+    /// free), with its own margins, border and arrows (`wxWindow::GetSizeFromTextSize`): text
+    /// controls, spin controls, combo boxes and choices implement it.
+    fn get_size_from_text_size(&self, xlen: i32, ylen: i32) -> crate::geometry::Size {
+        let handle = self.handle_ptr();
+        if handle.is_null() {
+            return crate::geometry::Size { width: 0, height: 0 };
+        }
+        let size = unsafe { ffi::wxd_Window_GetSizeFromTextSize(handle, xlen, ylen) };
+        crate::geometry::Size { width: size.width, height: size.height }
+    }
+
     /// Gets the dimensions of the string as it would be drawn on the window with the currently selected font.
     ///
     /// # Arguments

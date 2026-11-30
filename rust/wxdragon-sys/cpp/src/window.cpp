@@ -821,6 +821,21 @@ wxd_Window_IsFrozen(wxd_Window_t* window)
 }
 
 // --- Text Measurement Functions ---
+// The size the control needs to show text `xlen` × `ylen` wide (its margins, arrows and border
+// included): wxControl::GetSizeFromTextSize, implemented by text controls, spin controls, combo
+// boxes and choices. -1 leaves that side free; {0, 0} for a window that is not a control.
+WXD_EXPORTED wxd_Size
+wxd_Window_GetSizeFromTextSize(wxd_Window_t* window, int xlen, int ylen)
+{
+    wxWindow* wx_window = reinterpret_cast<wxWindow*>(window);
+    wxControl* control = wxDynamicCast(wx_window, wxControl);
+    if (!control)
+        return { 0, 0 };
+    int x = xlen < 0 ? -1 : wxd_dip::in(control, xlen);
+    int y = ylen < 0 ? -1 : wxd_dip::in(control, ylen);
+    return wxd_dip::out(control, control->GetSizeFromTextSize(x, y));
+}
+
 WXD_EXPORTED wxd_Size
 wxd_Window_GetTextExtent(wxd_Window_t* window, const char* text)
 {
