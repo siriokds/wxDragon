@@ -92,6 +92,11 @@ if(wxdUSE_STC)
     wxd_patch_scintilla_selection(${WXWIDGETS_LIB_DIR})
 endif()
 
+# The generic wxListCtrl: the text of a selected row without focus follows the appearance (it was
+# a fixed black, unreadable in dark mode).
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/patch_listctrl_unfocused_text.cmake)
+wxd_patch_listctrl_unfocused_text(${WXWIDGETS_LIB_DIR})
+
 add_subdirectory(${WXWIDGETS_LIB_DIR} ${WXWIDGETS_BUILD_DIR})
 
 # --- Platform Detection ---
