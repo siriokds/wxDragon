@@ -8,6 +8,10 @@ use std::ffi::CStr;
 use std::ffi::c_void;
 use wxdragon_sys as ffi;
 pub mod app_events;
+#[cfg(feature = "aui")]
+pub mod aui_notebook_events;
+#[cfg(feature = "aui")]
+pub use aui_notebook_events::{AuiNotebookEvent, AuiNotebookEventData, AuiNotebookEvents};
 pub mod button_events;
 pub mod event_data;
 pub mod fswatcher_events;
@@ -206,14 +210,10 @@ pub struct EventType: ffi::WXDEventTypeCEnum { // Use the generated C enum type
     const LIST_COL_BEGIN_DRAG = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_LIST_COL_BEGIN_DRAG;
     const LIST_COL_DRAGGING = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_LIST_COL_DRAGGING;
     const LIST_COL_END_DRAG = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_LIST_COL_END_DRAG;
-    // wxAuiNotebook (document tabs)
-    const AUINOTEBOOK_PAGE_CHANGED = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_AUINOTEBOOK_PAGE_CHANGED;
-    const AUINOTEBOOK_PAGE_CHANGING = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_AUINOTEBOOK_PAGE_CHANGING;
-    const AUINOTEBOOK_PAGE_CLOSE = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_AUINOTEBOOK_PAGE_CLOSE;
-    const AUINOTEBOOK_PAGE_CLOSED = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_AUINOTEBOOK_PAGE_CLOSED;
-    const AUINOTEBOOK_TAB_RIGHT_UP = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_AUINOTEBOOK_TAB_RIGHT_UP;
-    const AUINOTEBOOK_BG_DCLICK = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_AUINOTEBOOK_BG_DCLICK;
-    const AUINOTEBOOK_DRAG_DONE = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_AUINOTEBOOK_DRAG_DONE;
+    #[cfg(feature = "aui")]
+    const AUI_NOTEBOOK_TAB_RIGHT_UP = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_AUI_NOTEBOOK_TAB_RIGHT_UP;
+    #[cfg(feature = "aui")]
+    const AUI_NOTEBOOK_BG_DCLICK = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_AUI_NOTEBOOK_BG_DCLICK;
     // ADDED: ColourPickerCtrl event type
     const COLOURPICKER_CHANGED = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_COLOURPICKER_CHANGED;
     // DatePicker Event
@@ -353,6 +353,17 @@ pub struct EventType: ffi::WXDEventTypeCEnum { // Use the generated C enum type
 
     // Special event type for null/None, not a real wxWidgets event type
     const NONE = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_NULL; // Assuming NULL is 0
+
+    #[cfg(feature = "aui")]
+    const AUI_NOTEBOOK_PAGE_CHANGING = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_AUI_NOTEBOOK_PAGE_CHANGING;
+    #[cfg(feature = "aui")]
+    const AUI_NOTEBOOK_PAGE_CHANGED = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_AUI_NOTEBOOK_PAGE_CHANGED;
+    #[cfg(feature = "aui")]
+    const AUI_NOTEBOOK_PAGE_CLOSE = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_AUI_NOTEBOOK_PAGE_CLOSE;
+    #[cfg(feature = "aui")]
+    const AUI_NOTEBOOK_PAGE_CLOSED = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_AUI_NOTEBOOK_PAGE_CLOSED;
+    #[cfg(feature = "aui")]
+    const AUI_NOTEBOOK_DRAG_DONE = ffi::WXDEventTypeCEnum_WXD_EVENT_TYPE_AUI_NOTEBOOK_DRAG_DONE;
 
     // AuiManager events
     #[cfg(feature = "aui")]

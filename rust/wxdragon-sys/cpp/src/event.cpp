@@ -146,7 +146,8 @@ IsVetableEventType(wxEventType eventType)
 
 // AUI events
 #if wxdUSE_AUI && wxUSE_AUI
-    if (eventType == wxEVT_AUI_PANE_CLOSE) {
+    if (eventType == wxEVT_AUI_PANE_CLOSE || eventType == wxEVT_AUINOTEBOOK_PAGE_CHANGING ||
+        eventType == wxEVT_AUINOTEBOOK_PAGE_CLOSE) {
         return true;
     }
 #endif
@@ -1349,6 +1350,20 @@ get_wx_event_type_for_c_enum(WXDEventTypeCEnum c_enum_val)
     case WXD_EVENT_TYPE_SPINCTRLDOUBLE:
         return wxEVT_SPINCTRLDOUBLE;
 
+    // AUI notebook events
+#if wxdUSE_AUI && wxUSE_AUI
+    case WXD_EVENT_TYPE_AUI_NOTEBOOK_PAGE_CHANGING:
+        return wxEVT_AUINOTEBOOK_PAGE_CHANGING;
+    case WXD_EVENT_TYPE_AUI_NOTEBOOK_PAGE_CHANGED:
+        return wxEVT_AUINOTEBOOK_PAGE_CHANGED;
+    case WXD_EVENT_TYPE_AUI_NOTEBOOK_PAGE_CLOSE:
+        return wxEVT_AUINOTEBOOK_PAGE_CLOSE;
+    case WXD_EVENT_TYPE_AUI_NOTEBOOK_PAGE_CLOSED:
+        return wxEVT_AUINOTEBOOK_PAGE_CLOSED;
+    case WXD_EVENT_TYPE_AUI_NOTEBOOK_DRAG_DONE:
+        return wxEVT_AUINOTEBOOK_DRAG_DONE;
+#endif
+
     // Notebook events
     case WXD_EVENT_TYPE_NOTEBOOK_PAGE_CHANGED:
         return wxEVT_NOTEBOOK_PAGE_CHANGED;
@@ -1445,20 +1460,10 @@ get_wx_event_type_for_c_enum(WXDEventTypeCEnum c_enum_val)
     case WXD_EVENT_TYPE_LIST_COL_END_DRAG:
         return wxEVT_LIST_COL_END_DRAG;
 #if wxdUSE_AUI && wxUSE_AUI
-    case WXD_EVENT_TYPE_AUINOTEBOOK_PAGE_CHANGED:
-        return wxEVT_AUINOTEBOOK_PAGE_CHANGED;
-    case WXD_EVENT_TYPE_AUINOTEBOOK_PAGE_CHANGING:
-        return wxEVT_AUINOTEBOOK_PAGE_CHANGING;
-    case WXD_EVENT_TYPE_AUINOTEBOOK_PAGE_CLOSE:
-        return wxEVT_AUINOTEBOOK_PAGE_CLOSE;
-    case WXD_EVENT_TYPE_AUINOTEBOOK_PAGE_CLOSED:
-        return wxEVT_AUINOTEBOOK_PAGE_CLOSED;
-    case WXD_EVENT_TYPE_AUINOTEBOOK_TAB_RIGHT_UP:
+    case WXD_EVENT_TYPE_AUI_NOTEBOOK_TAB_RIGHT_UP:
         return wxEVT_AUINOTEBOOK_TAB_RIGHT_UP;
-    case WXD_EVENT_TYPE_AUINOTEBOOK_BG_DCLICK:
+    case WXD_EVENT_TYPE_AUI_NOTEBOOK_BG_DCLICK:
         return wxEVT_AUINOTEBOOK_BG_DCLICK;
-    case WXD_EVENT_TYPE_AUINOTEBOOK_DRAG_DONE:
-        return wxEVT_AUINOTEBOOK_DRAG_DONE;
 #endif
 
     // Window scroll events

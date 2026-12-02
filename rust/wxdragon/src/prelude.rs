@@ -17,6 +17,8 @@ pub use crate::config::{Config, ConfigEntryType, ConfigPathGuard, ConfigStyle};
 pub use crate::cursor::{BitmapType, BusyCursor, Cursor, StockCursor, begin_busy_cursor, end_busy_cursor, is_busy, set_cursor};
 pub use crate::datetime::DateTime;
 pub use crate::display::Display;
+#[cfg(feature = "aui")]
+pub use crate::event::{AuiNotebookEvent, AuiNotebookEventData, AuiNotebookEvents};
 pub use crate::event::{Event, EventType, IdleEvent, IdleMode, MouseWheelAxis, WindowEventData, WxEvtHandler};
 // ADDED: Event category traits
 pub use crate::event::{
@@ -71,7 +73,7 @@ pub use crate::widgets::aui_mdi_child_frame::{AuiMdiChildFrame, AuiMdiChildFrame
 pub use crate::widgets::aui_mdi_parent_frame::{AuiMdiParentFrame, AuiMdiParentFrameBuilder};
 #[cfg(feature = "aui")]
 pub use crate::widgets::aui_notebook::{
-    AuiNotebook, AuiNotebookBuilder, AuiNotebookEvent, AuiNotebookEventData, AuiNotebookStyle,
+    AuiNotebook, AuiNotebookBuilder, AuiNotebookStyle,
 };
 #[cfg(feature = "aui")]
 pub use crate::widgets::aui_toolbar::{AuiToolBar, AuiToolBarBuilder, AuiToolBarStyle}; // Added Style
