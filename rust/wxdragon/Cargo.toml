@@ -107,3 +107,7 @@ harness = false
 [[test]]
 name = "virtual_list_images"
 harness = false
+
+[[example]]
+name = "dataview_dnd_toolbar"
+required-features = ["aui"]
