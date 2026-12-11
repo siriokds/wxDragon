@@ -7,30 +7,46 @@ use std::collections::VecDeque;
 #[cfg(target_os = "macos")]
 use std::ffi::c_int;
 use std::ffi::{CStr, CString, c_char, c_void};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use wxdragon_sys as ffi; // Import Window and WxWidget trait
 
-// Type alias to reduce complexity
-type CallbackQueue = Arc<Mutex<VecDeque<Box<dyn FnOnce() + Send + 'static>>>>;
+type Callback = Box<dyn FnOnce() + Send + 'static>;
 
 // Queue for storing callbacks to be executed on the main thread
-static MAIN_THREAD_QUEUE: LazyLock<CallbackQueue> = LazyLock::new(|| Arc::new(Mutex::new(VecDeque::new())));
+static MAIN_THREAD_QUEUE: Mutex<VecDeque<Callback>> = Mutex::new(VecDeque::new());
 
-/// The queue, even if a thread panicked while holding it (the queue itself is
-/// always consistent: only push and pop happen under the lock).
-fn main_thread_queue() -> std::sync::MutexGuard<'static, VecDeque<Box<dyn FnOnce() + Send + 'static>>> {
-    MAIN_THREAD_QUEUE.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-}
+// Set while a wxWidgets pending event that drains the queue is waiting to be handled, so
+// a burst of `call_after` calls posts one event rather than one each.
+static DRAIN_SCHEDULED: AtomicBool = AtomicBool::new(false);
 
 // wxWidgets keeps process-global application state, so tests must not enter
 // separate GUI event loops at the same time.
 #[cfg(test)]
 pub(crate) static GUI_TEST_LOCK: Mutex<()> = Mutex::new(());
 
+// Callbacks run outside the lock, so a poisoned queue is still consistent.
+fn main_thread_queue() -> MutexGuard<'static, VecDeque<Callback>> {
+    MAIN_THREAD_QUEUE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Asks the event loop to drain the queue, unless it has already been asked.
+fn schedule_drain() {
+    if !DRAIN_SCHEDULED.swap(true, Ordering::SeqCst) && !unsafe { ffi::wxd_App_ScheduleCallbacks() } {
+        // There is no application yet. Its first idle event drains the queue instead.
+        DRAIN_SCHEDULED.store(false, Ordering::SeqCst);
+    }
+}
+
 /// Schedules a callback to be executed on the main thread.
 ///
-/// This is useful when you need to update UI elements from a background thread.
-/// The callback will be executed during the next event loop iteration.
+/// This is useful when you need to update UI elements from a background thread. It may be
+/// called from any thread, including the main thread.
+///
+/// The callback is posted to the event loop like `wxEvtHandler::CallAfter`: it wakes a
+/// sleeping loop, runs before idle events, and also runs inside a modal dialog's loop.
+/// Callbacks run in the order they were queued. One queued before the application exists
+/// runs once the event loop starts, and one still queued when the loop exits never runs.
 ///
 /// Widgets are not `Send`: a callback sent from a background thread carries
 /// one in a [`MainThread`](crate::MainThread) and opens it when it runs (on the
@@ -44,22 +60,19 @@ pub(crate) static GUI_TEST_LOCK: Mutex<()> = Mutex::new(());
 /// # fn example(my_label: StaticText) {
 /// let my_label = MainThread::new(my_label);
 /// std::thread::spawn(move || {
-///     wxdragon::call_after(Box::new(move || {
+///     wxdragon::call_after(move || {
 ///         // Update UI elements here
 ///         my_label.get().set_label("Updated from background thread");
-///     }));
+///     });
 /// });
 /// # }
 /// ```
-pub fn call_after<F>(callback: Box<F>)
+pub fn call_after<F>(callback: F)
 where
     F: FnOnce() + Send + 'static,
 {
-    main_thread_queue().push_back(callback);
-    // The queue is drained on idle: without a wake-up an idle event loop
-    // runs the callback only after some other event (a mouse move, a timer).
-    // `wxWakeUpIdle` is meant for this (wxPostEvent uses it across threads).
-    wake_up_idle();
+    main_thread_queue().push_back(Box::new(callback));
+    schedule_drain();
 }
 
 thread_local! {
@@ -71,16 +84,16 @@ thread_local! {
 /// Schedules a callback to run later on the main thread, from the main thread.
 ///
 /// Like `wxEvtHandler::CallAfter`: the callback runs on a later event loop
-/// iteration, after the current event handler has returned. Unlike
-/// [`call_after`], it accepts non-`Send` captures (window handles, `Rc`), so it
-/// must be called on the main thread; callbacks queued from another thread are
-/// never run.
-pub fn call_after_local<F>(callback: Box<F>)
+/// iteration, after the current event handler has returned, and is woken up the
+/// same way as [`call_after`]. Unlike [`call_after`], it accepts non-`Send`
+/// captures (window handles, `Rc`), so it must be called on the main thread;
+/// callbacks queued from another thread are never run.
+pub fn call_after_local<F>(callback: F)
 where
     F: FnOnce() + 'static,
 {
-    LOCAL_QUEUE.with(|queue| queue.borrow_mut().push_back(callback));
-    wake_up_idle();
+    LOCAL_QUEUE.with(|queue| queue.borrow_mut().push_back(Box::new(callback)));
+    schedule_drain();
 }
 
 /// Processes pending callbacks queued via `call_after`.
@@ -90,34 +103,43 @@ where
 ///
 /// Returns true if any callbacks were processed, false if the queue was empty.
 pub fn process_main_thread_queue() -> bool {
-    // Each callback leaves its queue only when it runs: one that runs a nested
-    // event loop (a modal dialog) leaves the others queued, and the nested
-    // loop's passes run them; taken all together first, they waited for the
-    // dialog to close, and one queued to close it never could. The callbacks
-    // queued with `call_after_local` before this pass; any queued while they
-    // run wait for the next pass.
-    let pending = LOCAL_QUEUE.with(|queue| queue.borrow().len());
-    let mut ran = false;
+    // If a callback panics, the ones behind it still need a drain.
+    struct RescheduleOnPanic;
+    impl Drop for RescheduleOnPanic {
+        fn drop(&mut self) {
+            let local_pending = LOCAL_QUEUE.with(|queue| !queue.borrow().is_empty());
+            if std::thread::panicking() && (local_pending || !main_thread_queue().is_empty()) {
+                schedule_drain();
+            }
+        }
+    }
+
+    // Cleared before looking at the queue, so a callback pushed from now on either is
+    // seen below or posts a new drain.
+    DRAIN_SCHEDULED.store(false, Ordering::SeqCst);
+
+    // Only the callbacks queued so far run now. Ones they queue themselves wait for the
+    // next drain, so a callback that keeps re-queueing itself can't hold up other events.
+    // The ones of `call_after_local` first, then those of `call_after`.
+    let local = LOCAL_QUEUE.with(|queue| queue.borrow().len());
+    let pending = main_thread_queue().len();
+    let _reschedule = RescheduleOnPanic;
+    for _ in 0..local {
+        // Popped one at a time: a callback that runs a nested event loop (a modal
+        // dialog) leaves the others queued, and the nested loop's drains run them.
+        let callback = LOCAL_QUEUE.with(|queue| queue.borrow_mut().pop_front());
+        let Some(callback) = callback else { break };
+        callback();
+    }
     for _ in 0..pending {
-        let Some(callback) = LOCAL_QUEUE.with(|queue| queue.borrow_mut().pop_front()) else {
-            break;
-        };
-        ran = true;
-        // A panic stays with its own callback: the others queued with it still run.
-        crate::utils::guard_ffi_callback("call_after_local callback", (), callback);
+        // Popped one at a time, with the lock released while it runs: a callback may queue
+        // more, or run a nested event loop that drains the rest.
+        let callback = main_thread_queue().pop_front();
+        let Some(callback) = callback else { break };
+        callback();
     }
 
-    // Up to 10 callbacks of `call_after` per pass, to prevent UI freezes if
-    // there are many pending; the lock is released before each runs.
-    for _ in 0..10 {
-        let Some(callback) = main_thread_queue().pop_front() else {
-            break;
-        };
-        ran = true;
-        crate::utils::guard_ffi_callback("call_after callback", (), callback);
-    }
-
-    ran
+    local + pending > 0
 }
 
 // This function is called from C++ to process pending callbacks
@@ -888,6 +910,9 @@ pub fn main<F>(on_init: F) -> Result<(), Box<dyn std::error::Error>>
 where
     F: FnOnce(App) + 'static,
 {
+    // A drain posted to an earlier application that exited before handling it is gone.
+    DRAIN_SCHEDULED.store(false, Ordering::SeqCst);
+
     // Prepare arguments for wxd_Main from real command line
     // We collect all args (including program name), convert to CString, build a null-terminated argv.
     let exit_code = unsafe {
