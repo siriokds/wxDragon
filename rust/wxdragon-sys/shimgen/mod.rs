@@ -30,6 +30,9 @@
 //! - `string` is a `const char*` converted with `wxString::FromUTF8` (null reads as "").
 //! - `string? name = EXPR` falls back to the C++ expression `EXPR` when null.
 //! - `Point` and `Size` are `wxd_Point`/`wxd_Size` converted to `wxPoint`/`wxSize`.
+//!   They are in DIPs, like everything wxDragon passes: `create` converts them with
+//!   `wxd_cpp_utils::to_wx`, a method with the window's own scale (`wxd_dip::in`, and
+//!   `wxd_dip::out` for the ones it returns).
 //! - `Window` is a `wxd_Window_t*` handle; a null handle makes the function return early.
 //!
 //! Return types are the pass-through types, `void`, `Point`, `Size` and `string`. A
@@ -271,8 +274,10 @@ fn func_context(class: &Class, f: &Func) -> Result<Value> {
                     "wxString {n} = {n}_in ? wxString::FromUTF8({n}_in) : wxString({});",
                     p.fallback.as_deref().unwrap()
                 ),
-                Type::Point => format!("wxPoint {n}({n}_in.x, {n}_in.y);"),
-                Type::Size => format!("wxSize {n}({n}_in.width, {n}_in.height);"),
+                Type::Point if self_type.is_some() => format!("wxPoint {n} = wxd_dip::in(self, {n}_in);"),
+                Type::Point => format!("wxPoint {n} = wxd_cpp_utils::to_wx({n}_in);"),
+                Type::Size if self_type.is_some() => format!("wxSize {n} = wxd_dip::in(self, {n}_in);"),
+                Type::Size => format!("wxSize {n} = wxd_cpp_utils::to_wx({n}_in);"),
                 Type::Handle(_, wx) => format!("{wx}* {n} = reinterpret_cast<{wx}*>({n}_in);"),
             })
         })
@@ -293,11 +298,11 @@ fn func_context(class: &Class, f: &Func) -> Result<Value> {
         )],
         Some(Type::Point) => vec![
             format!("wxPoint result = {call};"),
-            "return wxd_Point{result.x, result.y};".to_string(),
+            "return wxd_dip::out(self, result);".to_string(),
         ],
         Some(Type::Size) => vec![
             format!("wxSize result = {call};"),
-            "return wxd_Size{result.GetWidth(), result.GetHeight()};".to_string(),
+            "return wxd_dip::out(self, result);".to_string(),
         ],
         Some(Type::Handle(..)) | Some(Type::OptString) => {
             return Err(format!("{}: unsupported return type", f.name));
