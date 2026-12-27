@@ -99,6 +99,11 @@ endif()
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/patch_listctrl_unfocused_text.cmake)
 wxd_patch_listctrl_unfocused_text(${WXWIDGETS_LIB_DIR})
 
+# macOS: a frame without a menu bar installs the common one when it becomes active (the bar of the
+# frame active before stayed, with its accelerators).
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/patch_osx_common_menubar.cmake)
+wxd_patch_osx_common_menubar(${WXWIDGETS_LIB_DIR})
+
 add_subdirectory(${WXWIDGETS_LIB_DIR} ${WXWIDGETS_BUILD_DIR})
 
 # --- Platform Detection ---
