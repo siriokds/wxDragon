@@ -23,16 +23,37 @@ namespace {
 
 // Ends the modal wait when the sheet's completion handler has run
 // (wxDirDialog/wxFileDialog::ModalFinishedCallback sends this event).
+//
+// The event stops here, with no Skip(): a skipped one is passed on to the
+// dialog's parent (wxDialogBase::SendWindowModalDialogEvent), and wxFileDialog
+// has already detached itself from it (UnsubclassWin): GetParent() is null and
+// the program crashes.
 class SheetWaiter : public wxEvtHandler {
 public:
     bool finished = false;
-    void OnClosed(wxWindowModalDialogEvent& event)
+    void OnClosed(wxWindowModalDialogEvent& WXUNUSED(event))
     {
         finished = true;
         [NSApp stopModal];
-        event.Skip();
     }
 };
+
+// The wait can end with the sheet still up (someone else's -abortModal, e.g. an
+// outer modal loop told to exit). The caller destroys the dialog as soon as it
+// gets its answer, and the sheet's completion handler would then run on freed
+// memory: cancel the sheet and wait for the handler first. The limit is only a
+// belt against a panel that never answers.
+void CloseUnfinishedSheet(NSWindow* host, const SheetWaiter& waiter)
+{
+    const CFTimeInterval kLimit = 10.0;
+    const CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
+    if (NSWindow* sheet = host.attachedSheet)
+        [host endSheet:sheet returnCode:NSModalResponseCancel];
+    while (!waiter.finished && CFAbsoluteTimeGetCurrent() - start < kLimit) {
+        [[NSRunLoop currentRunLoop] runMode:NSModalPanelRunLoopMode
+                                 beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    }
+}
 
 } // namespace
 
@@ -57,7 +78,8 @@ wxd_osx_ShowPanelAsSheet(wxDialog* dialog, int* result)
         return false;
 
     // Same steps as wxDirDialog::ShowModal: the modal hook (App::set_modal_handler
-    // relies on it) and no idle events while the panel is up.
+    // relies on it), no idle events while the panel is up, and wx's own stack of
+    // modal dialogs (a dialog under this one stops answering meanwhile).
     const int hookResult = wxModalDialogHook::CallEnter(dialog);
     if (hookResult != wxID_NONE) {
         *result = hookResult;
@@ -68,10 +90,14 @@ wxd_osx_ShowPanelAsSheet(wxDialog* dialog, int* result)
 
     SheetWaiter waiter;
     dialog->Bind(wxEVT_WINDOW_MODAL_DIALOG_CLOSED, &SheetWaiter::OnClosed, &waiter);
+    dialog->OSXBeginModalDialog();
     dialog->ShowWindowModal();
     NSWindow* sheet = host.attachedSheet;
     if (sheet && !waiter.finished)
         [NSApp runModalForWindow:sheet];
+    if (!waiter.finished)
+        CloseUnfinishedSheet(host, waiter);
+    dialog->OSXEndModalDialog();
     dialog->Unbind(wxEVT_WINDOW_MODAL_DIALOG_CLOSED, &SheetWaiter::OnClosed, &waiter);
 
     *result = dialog->GetReturnCode();
